@@ -4,6 +4,80 @@ import time
 import requests
 
 
+class GeminiClient:
+    """Google Gemini API 클라이언트."""
+
+    _BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models"
+
+    def __init__(self, model: str = "gemini-2.5-flash", api_key: str = None, timeout: int = 120):
+        self.model = model
+        self.timeout = timeout
+        self._session = requests.Session()
+        self._session.headers.update({
+            "x-goog-api-key": api_key or "",
+            "Content-Type": "application/json",
+        })
+
+    def health_check(self) -> bool:
+        """API 키 유효성 간단 확인."""
+        url = f"{self._BASE_URL}/{self.model}"
+        try:
+            resp = self._session.get(url, timeout=10)
+            # 200(정상) 또는 404(모델 없음)면 API 자체는 연결됨
+            return resp.status_code != 401
+        except Exception:
+            return False
+
+    def chat(
+        self,
+        messages: list,
+        max_tokens: int = 256,
+        temperature: float = 0.1,
+    ) -> dict:
+        system_parts = []
+        contents = []
+        for msg in messages:
+            role, content = msg["role"], msg["content"]
+            if role == "system":
+                system_parts.append({"text": content})
+            elif role == "user":
+                contents.append({"role": "user", "parts": [{"text": content}]})
+            elif role == "assistant":
+                contents.append({"role": "model", "parts": [{"text": content}]})
+
+        payload = {
+            "contents": contents,
+            "generationConfig": {
+                "maxOutputTokens": max_tokens,
+                "temperature": temperature,
+            },
+        }
+        if system_parts:
+            payload["systemInstruction"] = {"parts": system_parts}
+
+        url = f"{self._BASE_URL}/{self.model}:generateContent"
+        t0 = time.perf_counter()
+        resp = self._session.post(url, json=payload, timeout=self.timeout)
+        elapsed = time.perf_counter() - t0
+
+        if not resp.ok:
+            try:
+                detail = resp.json()
+            except Exception:
+                detail = resp.text[:500]
+            raise RuntimeError(f"HTTP {resp.status_code}: {detail}")
+
+        body = resp.json()
+        text = body["candidates"][0]["content"]["parts"][0]["text"]
+        usage = body.get("usageMetadata", {})
+        return {
+            "text": text,
+            "prompt_tokens": usage.get("promptTokenCount", 0),
+            "completion_tokens": usage.get("candidatesTokenCount", len(text.split())),
+            "elapsed_s": elapsed,
+        }
+
+
 class NanoVLLMClient:
     """nano-vllm OpenAI 호환 API 클라이언트."""
 
