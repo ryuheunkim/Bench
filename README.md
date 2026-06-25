@@ -23,20 +23,11 @@ client_benchmark_sender/
 ### 1. 콘다 가상환경 생성 및 활성화
 
 ```bash
-# 가상환경 생성 (Python 3.10 권장)
-conda create -n bench python=3.10 -y
-
-# 가상환경 활성화
-conda activate bench
+conda env create -f environment.yml
+conda activate llm-client
 ```
 
-### 2. 패키지 설치
-
-```bash
-pip install requests datasets
-```
-
-### 3. HuggingFace 토큰 설정
+### 2. HuggingFace 토큰 설정
 
 [config.py](config.py) 상단의 `HF_TOKEN` 변수에 발급받은 토큰을 직접 입력합니다.
 
@@ -47,7 +38,7 @@ HF_TOKEN = "hf_여기에_토큰_입력"
 
 > 토큰 발급: https://huggingface.co/settings/tokens
 
-### 4. nano-vllm 서버 실행
+### 3. nano-vllm 서버 실행
 
 평가 대상 서버가 미리 실행되어 있어야 합니다. ngrok 등으로 외부에 노출된 URL도 사용 가능합니다.
 
